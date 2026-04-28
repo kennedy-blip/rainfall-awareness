@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kenya Flood Alert - Rainfall & Flood Awareness System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 50%, #4a7ba7 100%);
+        }
+        
+        .rain-animation {
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%239C92AC' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E");
+        }
+        
+        .flood-warning {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .wave-animation {
+            animation: wave 3s ease-in-out infinite;
+        }
+        
+        @keyframes wave {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .alert-banner {
+            background: linear-gradient(90deg, #dc2626, #f59e0b, #dc2626);
+            background-size: 200% 100%;
+            animation: alertGradient 3s ease infinite;
+        }
+        
+        @keyframes alertGradient {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        .drainage-icon {
+            font-size: 3rem;
+        }
+        
+        .region-card.active {
+            border-color: #ef4444;
+            background-color: #fef2f2;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Alert Banner -->
+    <div id="alertBanner" class="alert-banner text-white py-2 px-4 text-center hidden">
+        <span class="font-bold">⚠️ FLOOD ALERT: </span>
+        <span id="alertMessage">Heavy rainfall expected in several regions. Stay vigilant!</span>
+    </div>
+
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <nav class="container mx-auto px-4 py-4">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center space-x-3 mb-4 md:mb-0">
+                    <div class="text-4xl wave-animation">🌊</div>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-bold">Kenya Flood Alert</h1>
+                        <p class="text-sm opacity-90">Rainfall & Flood Awareness System</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="scrollToSection('dashboard')" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition">Dashboard</button>
+                    <button onclick="scrollToSection('regions')" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition">Regions</button>
+                    <button onclick="scrollToSection('awareness')" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition">Awareness</button>
+                    <button onclick="scrollToSection('safety')" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition">Safety</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Real-Time Weather Dashboard -->
+        <section id="dashboard" class="mb-12">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="mr-3">📊</span> Real-Time Weather Dashboard
+            </h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <!-- Current Conditions Card -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">🌍 Select a Region</h3>
+                    <select id="regionSelect" onchange="updateWeather()" class="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-blue-500 focus:outline-none">
+                        <option value="">-- Choose Kenyan Region --</option>
+                        <option value="nairobi">Nairobi (-1.28, 36.82)</option>
+                        <option value="mombasa">Mombasa (-4.05, 39.66)</option>
+                        <option value="kisumu">Kisumu (-0.10, 34.76)</option>
+                        <option value="nakuru">Nakuru (-0.31, 36.07)</option>
+                        <option value="eldoret">Eldoret (0.52, 35.27)</option>
+                        <option value="thika">Thika (-1.03, 37.07)</option>
+                        <option value="garissa">Garissa (-0.45, 39.65)</option>
+                        <option value="meru">Meru (0.05, 37.66)</option>
+                        <option value="kisii">Kisii (-0.68, 34.77)</option>
+                        <option value="malindi">Malindi (-3.22, 40.12)</option>
+                    </select>
+                    <div id="loadingIndicator" class="hidden flex items-center justify-center py-8">
+                        <div class="loading-spinner mr-3"></div>
+                        <span class="text-gray-600">Fetching weather data...</span>
+                    </div>
+                    <div id="weatherData" class="hidden">
+                        <div class="mt-4 p-4 bg-blue-50 rounded-lg">
+                            <p class="text-2xl font-bold text-blue-800" id="currentTemp">--°C</p>
+                            <p class="text-gray-600" id="weatherDesc">--</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rainfall Forecast Card -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">🌧️ Rainfall Forecast (24hrs)</h3>
+                    <div id="rainfallData" class="space-y-3">
+                        <div class="p-4 bg-gray-50 rounded-lg text-center">
+                            <p class="text-gray-500">Select a region to view rainfall data</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flood Risk Indicator -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">⚠️ Flood Risk Level</h3>
+                    <div id="floodRisk" class="space-y-3">
+                        <div class="p-4 bg-gray-50 rounded-lg text-center">
+                            <p class="text-gray-500">Select a region to assess flood risk</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hourly Forecast -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-lg font-semibold text-gray-700 mb-4">📈 Hourly Rainfall Prediction</h3>
+                <div id="hourlyForecast" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+                    <div class="p-4 bg-gray-50 rounded-lg text-center col-span-full">
+                        <p class="text-gray-500">Select a region to view hourly forecast</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Kenyan Flood-Prone Regions -->
+        <section id="regions" class="mb-12">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="mr-3">🗺️</span> Flood-Prone Regions in Kenya
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Nairobi -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('nairobi')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🏙️ Nairobi</h3>
+                        <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">High Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Urban flooding common in informal settlements due to poor drainage systems. Areas like Kibera, Mathare, and Eastlands frequently experience water logging.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -1.28°S, 36.82°E</span>
+                    </div>
+                </div>
+
+                <!-- Mombasa -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('mombasa')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🌊 Mombasa</h3>
+                        <span class="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Coastal flooding during heavy rains and high tides. Poor drainage in older parts of the city causes persistent water logging.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -4.05°S, 39.66°E</span>
+                    </div>
+                </div>
+
+                <!-- Kisumu -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('kisumu')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🏞️ Kisumu</h3>
+                        <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">High Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Lake Victoria basin experiences frequent flooding. Low-lying areas near the lake are particularly vulnerable during rainy seasons.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -0.10°S, 34.76°E</span>
+                    </div>
+                </div>
+
+                <!-- Nakuru -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('nakuru')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🌾 Nakuru</h3>
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Rivers Mau Narok and Njoro can overflow during heavy rains. Agricultural areas face flooding that affects crops.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -0.31°S, 36.07°E</span>
+                    </div>
+                </div>
+
+                <!-- Garissa -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('garissa')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🏜️ Garissa</h3>
+                        <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">Very High Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Tana River flooding affects this region severely. Flash floods can occur rapidly with little warning, displacing communities.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -0.45°S, 39.65°E</span>
+                    </div>
+                </div>
+
+                <!-- Eldoret -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('eldoret')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🌄 Eldoret</h3>
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Highland region with rivers that can overflow. Urban areas experience flooding due to inadequate drainage infrastructure.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: 0.52°N, 35.27°E</span>
+                    </div>
+                </div>
+
+                <!-- Thika -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('thika')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">💧 Thika</h3>
+                        <span class="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Thika River and its tributaries cause periodic flooding. Rapid urbanization has reduced natural drainage capacity.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -1.03°S, 37.07°E</span>
+                    </div>
+                </div>
+
+                <!-- Meru -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('meru')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🌲 Meru</h3>
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Mount Kenya slopes contribute to flash floods. River Tana and its branches can overflow during heavy rainfall.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: 0.05°N, 37.66°E</span>
+                    </div>
+                </div>
+
+                <!-- Malindi -->
+                <div class="region-card bg-white rounded-2xl shadow-lg p-6 card-hover cursor-pointer" onclick="selectRegion('malindi')">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">🏖️ Malindi</h3>
+                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">Medium Risk</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">Coastal flooding combined with river overflow from Sabaki River. Tourism areas can be affected during heavy rains.</p>
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="mr-2">📍</span>
+                        <span>Coordinates: -3.22°S, 40.12°E</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flood Hotspots Map Info -->
+            <div class="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">📊 Kenya's 21 Documented Flood Hotspots</h3>
+                <p class="text-gray-700 mb-4">According to the Kenya National Disaster Management Unit, Kenya has 21 officially documented flood-prone areas. These include:</p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Nzoia River Basin</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Tana River Basin</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Nairobi River System</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Lake Victoria Shore</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Athi River Basin</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Turkana Lowlands</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Marsabit Region</div>
+                    <div class="bg-white/80 rounded-lg p-3 text-sm">Wajir County</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Awareness Section -->
+        <section id="awareness" class="mb-12">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="mr-3">📚</span> Flood Awareness & Education
+            </h2>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Poor Drainage Issues -->
+                <div class="bg-white rounded-2xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                        <span class="drainage-icon mr-3">🚰</span>
+                        Poor Drainage: A Hidden Danger
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-red-50 rounded-lg border-l-4 border-red-500">
+                            <h4 class="font-bold text-red-800 mb-2">🏠 Urban Flooding in Homes</h4>
+                            <p class="text-gray-700 text-sm">Even in areas with moderate rainfall, poor drainage systems cause water to accumulate around homes. This is common in:</p>
+                            <ul class="list-disc list-inside text-gray-600 text-sm mt-2 space-y-1">
+                                <li>Informal settlements with inadequate infrastructure</li>
+                                <li>Older neighborhoods with clogged or non-existent drains</li>
+                                <li>Areas where garbage blocks drainage channels</li>
+                                <li>Construction sites that redirect water flow</li>
+                            </ul>
+                        </div>
+
+                        <div class="p-4 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+                            <h4 class="font-bold text-orange-800 mb-2">🗑️ How Garbage Affects Drainage</h4>
+                            <p class="text-gray-700 text-sm">Plastic bags, bottles, and other waste clog drainage systems, causing water to overflow into streets and homes. A single blocked drain can flood an entire neighborhood.</p>
+                        </div>
+
+                        <div class="p-4 bg-yellow-50 rounded-lg border-l-4 border-yellow-500">
+                            <h4 class="font-bold text-yellow-800 mb-2">🏗️ Construction Impact</h4>
+                            <p class="text-gray-700 text-sm">Unregulated construction can block natural water flow paths. Buildings constructed in drainage lines or on wetlands worsen flooding.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rainfall Scenarios -->
+                <div class="bg-white rounded-2xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                        <span class="mr-3">🌧️</span> Understanding Rainfall Scenarios
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-bold text-blue-800 mb-2">Light Rain (0-10mm/day)</h4>
+                            <p class="text-gray-700 text-sm">Generally safe, but can cause issues in areas with very poor drainage. Water may pool in low-lying areas.</p>
+                        </div>
+
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h4 class="font-bold text-green-800 mb-2">Moderate Rain (10-30mm/day)</h4>
+                            <p class="text-gray-700 text-sm">Normal rainfall that well-maintained drainage should handle. Watch for water accumulation in problem areas.</p>
+                        </div>
+
+                        <div class="p-4 bg-yellow-50 rounded-lg">
+                            <h4 class="font-bold text-yellow-800 mb-2">Heavy Rain (30-50mm/day)</h4>
+                            <p class="text-gray-700 text-sm">⚠️ Warning level. Flooding possible in vulnerable areas. Avoid low-lying roads and areas near rivers.</p>
+                        </div>
+
+                        <div class="p-4 bg-red-50 rounded-lg">
+                            <h4 class="font-bold text-red-800 mb-2">Very Heavy Rain (50mm+/day)</h4>
+                            <p class="text-gray-700 text-sm">🚨 Danger level! Flash floods likely. Follow official warnings. Evacuate if advised. Do not attempt to cross flooded roads.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seasonal Rainfall Patterns -->
+            <div class="mt-8 bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">📅 Kenya's Rainy Seasons</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="p-5 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl">
+                        <h4 class="font-bold text-xl text-blue-800 mb-3">🌧️ Long Rains (March - May)</h4>
+                        <p class="text-gray-700 mb-3">The primary rainy season with sustained rainfall. Peak flooding risk occurs during April and May.</p>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Peak Months:</span>
+                                <span class="font-semibold text-blue-700">April, May</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Risk Level:</span>
+                                <span class="font-semibold text-red-600">High</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Affected Regions:</span>
+                                <span class="font-semibold text-gray-700">Most of Kenya</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-5 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl">
+                        <h4 class="font-bold text-xl text-green-800 mb-3">🌦️ Short Rains (October - December)</h4>
+                        <p class="text-gray-700 mb-3">Shorter but can be intense. Flash floods are common during this period.</p>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Peak Months:</span>
+                                <span class="font-semibold text-green-700">November</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Risk Level:</span>
+                                <span class="font-semibold text-orange-600">Medium-High</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Affected Regions:</span>
+                                <span class="font-semibold text-gray-700">Coast, Western, Central</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Safety Tips -->
+        <section id="safety" class="mb-12">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="mr-3">🛡️</span> Flood Safety & Preparedness
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Before Flood -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <div class="text-4xl mb-4">📋</div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">Before Flood Season</h3>
+                    <ul class="space-y-3 text-gray-700">
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span>Clear drainage channels around your home</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span>Prepare an emergency kit with essentials</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span>Know evacuation routes in your area</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span>Save emergency contact numbers</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <span>Secure important documents in waterproof containers</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- During Flood -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <div class="text-4xl mb-4">⚡</div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">During Flood</h3>
+                    <ul class="space-y-3 text-gray-700">
+                        <li class="flex items-start">
+                            <span class="text-red-500 mr-2">!</span>
+                            <span>Move to higher ground immediately</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-500 mr-2">!</span>
+                            <span>Do NOT walk or drive through flood water</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-500 mr-2">!</span>
+                            <span>Turn off electricity if water enters home</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-500 mr-2">!</span>
+                            <span>Stay away from rivers and drainage channels</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-500 mr-2">!</span>
+                            <span>Listen to official updates and instructions</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- After Flood -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 card-hover">
+                    <div class="text-4xl mb-4">✅</div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">After Flood</h3>
+                    <ul class="space-y-3 text-gray-700">
+                        <li class="flex items-start">
+                            <span class="text-blue-500 mr-2">→</span>
+                            <span>Wait for official "all clear" before returning</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-blue-500 mr-2">→</span>
+                            <span>Check for structural damage before entering buildings</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-blue-500 mr-2">→</span>
+                            <span>Boil water before drinking until safe</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-blue-500 mr-2">→</span>
+                            <span>Document damage for insurance claims</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-blue-500 mr-2">→</span>
+                            <span>Clean and disinfect affected areas</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Emergency Contacts -->
+            <div class="bg-gradient-to-r from-red-50 to-orange-50 rounded-2xl p-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">📞 Emergency Contact Numbers</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-xl p-4 text-center shadow">
+                        <div class="text-3xl mb-2">🚨</div>
+                        <p class="font-bold text-lg text-red-600">999 / 112</p>
+                        <p class="text-gray-600 text-sm">Emergency Services</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 text-center shadow">
+                        <div class="text-3xl mb-2">🚒</div>
+                        <p class="font-bold text-lg text-orange-600">999</p>
+                        <p class="text-gray-600 text-sm">Fire Department</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 text-center shadow">
+                        <div class="text-3xl mb-2">🚑</div>
+                        <p class="font-bold text-lg text-blue-600">999</p>
+                        <p class="text-gray-600 text-sm">Ambulance</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 text-center shadow">
+                        <div class="text-3xl mb-2">🌊</div>
+                        <p class="font-bold text-lg text-cyan-600">KMD</p>
+                        <p class="text-gray-600 text-sm">Kenya Met Dept</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Data Sources -->
+        <section class="mb-12">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">📡 Data Sources & APIs</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 bg-blue-50 rounded-lg">
+                        <h4 class="font-bold text-blue-800">Open-Meteo API</h4>
+                        <p class="text-sm text-gray-600">Free weather forecast data with no API key required. Provides temperature, precipitation, and wind data.</p>
+                    </div>
+                    <div class="p-4 bg-green-50 rounded-lg">
+                        <h4 class="font-bold text-green-800">Kenya Meteorological Dept</h4>
+                        <p class="text-sm text-gray-600">Official rainfall advisories and heavy weather warnings for Kenyan counties.</p>
+                    </div>
+                    <div class="p-4 bg-purple-50 rounded-lg">
+                        <h4 class="font-bold text-purple-800">ICPAC</h4>
+                        <p class="text-sm text-gray-600">IGAD Climate Prediction & Applications Centre provides regional climate data.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="gradient-bg text-white py-8">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <h4 class="font-bold text-lg mb-4">About Kenya Flood Alert</h4>
+                    <p class="text-sm opacity-90">A community-driven platform to raise awareness about rainfall and flooding risks across Kenya. Stay informed, stay safe.</p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-lg mb-4">Quick Links</h4>
+                    <ul class="space-y-2 text-sm opacity-90">
+                        <li><a href="#dashboard" class="hover:text-blue-200">Weather Dashboard</a></li>
+                        <li><a href="#regions" class="hover:text-blue-200">Flood-Prone Regions</a></li>
+                        <li><a href="#awareness" class="hover:text-blue-200">Flood Awareness</a></li>
+                        <li><a href="#safety" class="hover:text-blue-200">Safety Tips</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-lg mb-4">Resources</h4>
+                    <ul class="space-y-2 text-sm opacity-90">
+                        <li>Kenya Meteorological Department</li>
+                        <li>Kenya Red Cross Society</li>
+                        <li>National Disaster Management Unit</li>
+                        <li>ICPAC Climate Services</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-white/20 mt-8 pt-6 text-center text-sm opacity-75">
+                <p>© 2026 Kenya Flood Alert. For educational and awareness purposes. Always follow official government warnings.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Region coordinates and data
+        const regions = {
+            nairobi: { lat: -1.28333, lon: 36.81667, name: 'Nairobi' },
+            mombasa: { lat: -4.05466, lon: 39.66359, name: 'Mombasa' },
+            kisumu: { lat: -0.10221, lon: 34.76171, name: 'Kisumu' },
+            nakuru: { lat: -0.30719, lon: 36.07225, name: 'Nakuru' },
+            eldoret: { lat: 0.52036, lon: 35.26993, name: 'Eldoret' },
+            thika: { lat: -1.03326, lon: 37.06933, name: 'Thika' },
+            garissa: { lat: -0.45275, lon: 39.64601, name: 'Garissa' },
+            meru: { lat: 0.04626, lon: 37.65587, name: 'Meru' },
+            kisii: { lat: -0.68174, lon: 34.76666, name: 'Kisii' },
+            malindi: { lat: -3.21799, lon: 40.11692, name: 'Malindi' }
+        };
+
+        let currentRegion = null;
+        let weatherDataCache = {};
+
+        // Scroll to section
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Select region from cards
+        function selectRegion(region) {
+            document.getElementById('regionSelect').value = region;
+            updateWeather();
+            
+            // Update active card
+            document.querySelectorAll('.region-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            event.target.closest('.region-card').classList.add('active');
+        }
+
+        // Fetch weather data from Open-Meteo API
+        async function updateWeather() {
+            const region = document.getElementById('regionSelect').value;
+            if (!region) return;
+
+            currentRegion = region;
+            const loading = document.getElementById('loadingIndicator');
+            const weatherData = document.getElementById('weatherData');
+            
+            loading.classList.remove('hidden');
+            weatherData.classList.add('hidden');
+
+            try {
+                const coords = regions[region];
+                const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation,weather_code&daily=precipitation_sum&timezone=Africa/Nairobi&forecast_days=7`;
+
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                weatherDataCache[region] = data;
+                displayWeather(data);
+                
+                // Check for flood alert
+                checkFloodAlert(data);
+                
+            } catch (error) {
+                console.error('Error fetching weather data:', error);
+                alert('Unable to fetch weather data. Please try again later.');
+            } finally {
+                loading.classList.add('hidden');
+                if (weatherDataCache[region]) {
+                    weatherData.classList.remove('hidden');
+                }
+            }
+        }
+
+        // Display weather data
+        function displayWeather(data) {
+            const current = data.current;
+            const coords = regions[document.getElementById('regionSelect').value];
+            
+            // Current conditions
+            document.getElementById('currentTemp').textContent = `${Math.round(current.temperature_2m)}°C`;
+            document.getElementById('weatherDesc').textContent = getWeatherDescription(current.weather_code);
+            
+            // Rainfall data
+            const rainfallData = document.getElementById('rainfallData');
+            const todayPrecip = data.daily.precipitation_sum[0] || 0;
+            const tomorrowPrecip = data.daily.precipitation_sum[1] || 0;
+            
+            rainfallData.innerHTML = `
+                <div class="p-3 bg-blue-50 rounded-lg">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Today's Rainfall:</span>
+                        <span class="font-bold text-blue-700">${todayPrecip}mm</span>
+                    </div>
+                </div>
+                <div class="p-3 bg-blue-50 rounded-lg">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Tomorrow's Forecast:</span>
+                        <span class="font-bold text-blue-700">${tomorrowPrecip}mm</span>
+                    </div>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Humidity:</span>
+                        <span class="font-bold text-gray-700">${current.relative_humidity_2m}%</span>
+                    </div>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Wind Speed:</span>
+                        <span class="font-bold text-gray-700">${current.wind_speed_10m} km/h</span>
+                    </div>
+                </div>
+            `;
+
+            // Flood risk assessment
+            const floodRisk = document.getElementById('floodRisk');
+            const riskLevel = assessFloodRisk(todayPrecip, tomorrowPrecip);
+            
+            floodRisk.innerHTML = `
+                <div class="p-4 rounded-lg ${riskLevel.color}">
+                    <div class="text-center">
+                        <p class="text-sm text-gray-600 mb-1">Current Risk Level</p>
+                        <p class="text-2xl font-bold">${riskLevel.text}</p>
+                        <p class="text-sm mt-2">${riskLevel.description}</p>
+                    </div>
+                </div>
+                ${todayPrecip > 30 ? '<p class="text-red-600 text-sm text-center mt-2">⚠️ Heavy rainfall detected! Monitor local conditions closely.</p>' : ''}
+            `;
+
+            // Hourly forecast
+            displayHourlyForecast(data);
+        }
+
+        // Display hourly forecast
+        function displayHourlyForecast(data) {
+            const hourlyForecast = document.getElementById('hourlyForecast');
+            const hourly = data.hourly;
+            const now = new Date();
+            const currentHour = now.getHours();
+            
+            let html = '';
+            for (let i = currentHour; i < currentHour + 8 && i < hourly.time.length; i++) {
+                const time = new Date(hourly.time[i]);
+                const hour = time.getHours();
+                const precip = hourly.precipitation[i] || 0;
+                const temp = Math.round(hourly.temperature_2m[i]);
+                const code = hourly.weather_code[i];
+                
+                const rainIcon = precip > 0 ? '🌧️' : '☀️';
+                const rainClass = precip > 5 ? 'bg-blue-100' : precip > 0 ? 'bg-blue-50' : 'bg-gray-50';
+                
+                html += `
+                    <div class="p-3 ${rainClass} rounded-lg text-center">
+                        <p class="text-xs text-gray-500">${hour}:00</p>
+                        <p class="text-2xl">${rainIcon}</p>
+                        <p class="font-bold text-gray-800">${temp}°C</p>
+                        <p class="text-xs text-gray-600">${precip}mm</p>
+                    </div>
+                `;
+            }
+            
+            hourlyForecast.innerHTML = html;
+        }
+
+        // Get weather description from WMO code
+        function getWeatherDescription(code) {
+            const descriptions = {
+                0: 'Clear sky ☀️',
+                1: 'Mainly clear 🌤️',
+                2: 'Partly cloudy ⛅',
+                3: 'Overcast ☁️',
+                45: 'Foggy 🌫️',
+                48: 'Depositing rime fog 🌫️',
+                51: 'Light drizzle 🌦️',
+                53: 'Moderate drizzle 🌦️',
+                55: 'Dense drizzle 🌧️',
+                61: 'Slight rain 🌧️',
+                63: 'Moderate rain 🌧️',
+                65: 'Heavy rain 🌧️',
+                71: 'Slight snow ❄️',
+                73: 'Moderate snow ❄️',
+                75: 'Heavy snow ❄️',
+                80: 'Slight rain showers 🌦️',
+                81: 'Moderate rain showers 🌧️',
+                82: 'Violent rain showers ⛈️',
+                95: 'Thunderstorm ⚡',
+                96: 'Thunderstorm with hail ⛈️'
+            };
+            return descriptions[code] || 'Unknown';
+        }
+
+        // Assess flood risk
+        function assessFloodRisk(todayPrecip, tomorrowPrecip) {
+            const totalPrecip = todayPrecip + tomorrowPrecip;
+            
+            if (totalPrecip >= 50) {
+                return {
+                    text: 'VERY HIGH',
+                    color: 'bg-red-100 border-2 border-red-500',
+                    description: 'Severe flooding likely. Follow official evacuation orders.'
+                };
+            } else if (totalPrecip >= 30) {
+                return {
+                    text: 'HIGH',
+                    color: 'bg-orange-100 border-2 border-orange-500',
+                    description: 'Flooding possible in vulnerable areas. Stay alert.'
+                };
+            } else if (totalPrecip >= 15) {
+                return {
+                    text: 'MODERATE',
+                    color: 'bg-yellow-100 border-2 border-yellow-500',
+                    description: 'Some water accumulation possible. Monitor conditions.'
+                };
+            } else {
+                return {
+                    text: 'LOW',
+                    color: 'bg-green-100 border-2 border-green-500',
+                    description: 'Minimal flood risk under normal conditions.'
+                };
+            }
+        }
+
+        // Check for flood alerts
+        function checkFloodAlert(data) {
+            const alertBanner = document.getElementById('alertBanner');
+            const alertMessage = document.getElementById('alertMessage');
+            
+            const todayPrecip = data.daily.precipitation_sum[0] || 0;
+            
+            if (todayPrecip >= 50) {
+                alertBanner.classList.remove('hidden');
+                alertMessage.textContent = `⚠️ EXTREME RAIN ALERT: ${todayPrecip}mm rainfall expected! Flash floods possible. Stay indoors and follow official guidance.`;
+            } else if (todayPrecip >= 30) {
+                alertBanner.classList.remove('hidden');
+                alertMessage.textContent = `⚠️ HEAVY RAIN WARNING: ${todayPrecip}mm rainfall expected. Avoid low-lying areas and do not cross flooded roads.`;
+            } else {
+                alertBanner.classList.add('hidden');
+            }
+        }
+
+        // Auto-refresh weather data every 15 minutes
+        setInterval(() => {
+            if (currentRegion) {
+                updateWeather();
+            }
+        }, 15 * 60 * 1000);
+
+        // Initialize with Nairobi
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('regionSelect').value = 'nairobi';
+            updateWeather();
+        });
+    </script>
+</body>
+</html>
